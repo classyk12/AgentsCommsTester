@@ -1,0 +1,15 @@
+# Project Spec: Inter-Agent Communication QA POC## GoalBuild a minimal, local Python POC to test quality assurance (QA) on agent-to-agent handoffs using a 3-agent Customer Support Ticket pipeline:`Triage Agent → Resolver Agent → QA Gatekeeper Agent (loops back to Resolver on rejection)`## Strict Constraints (Do NOT Violate)- \*\*No heavy frameworks:\*\* Do NOT use LangChain, LangGraph, CrewAI, AutoGen, or Semantic Kernel. Use plain Python (`asyncio`) and the official LLM SDK (`openai` or `google-genai` or `anthropic`) with structured outputs.- \*\*No real databases or APIs:\*\* Mock the order database as a plain Python dictionary in `mock\_data.py`.- \*\*No RAG / Vector DBs:\*\* Embed the short company refund policy directly inside the system prompt.- \*\*Flat file structure:\*\* Keep everything in 5 small files at the project root:  1. `schemas.py` — Pydantic v2 models for every handoff.  2. `mock\_data.py` — 5 mocked orders + 10 test support tickets (mix of normal, ambiguous, high-refund, and missing-ID tickets).  3. `agents.py` — 3 async functions (`triage\_agent`, `resolver\_agent`, `qa\_agent`).  4. `chaos.py` — Fault-injection wrapper to randomly corrupt payloads before QA.  5. `main.py` — Orchestrator, retry loop (max 2 retries), and JSONL trace logger (`traces.jsonl`).  6. `eval.py` — Reads `traces.jsonl` and prints a summary report.**
+
+**## Data Contracts (`schemas.py`)Use Pydantic v2:- `TriageOutput`: `order\_id: str | None`, `intent: Literal\["refund", "status", "complaint", "other"]`, `urgency: Literal\["low", "medium", "high"]`, `summary: str`- `ResolverOutput`: `reply\_text: str`, `refund\_amount: float`, `escalate\_to\_human: bool`- `QAVerdict`: `approved: bool`, `reason: str`, `rule\_violated: str | None`## QA Gatekeeper Rules (Enforced by `qa\_agent`)**
+
+**1. No refund over `$100` unless `escalate\_to\_human=True`.**
+
+**2. Never promise a guaranteed delivery date in `reply\_text`.3. Always include an apology if the ticket intent is `"complaint"` or describes a delayed/missing order.**
+
+**## Dry-Run Mode- Include a `DRY\_RUN` boolean flag (default `True` via env var or CLI flag).- When `DRY\_RUN=True`, bypass live LLM calls and return realistic hardcoded Pydantic objects so the retry loop, chaos wrapper, and `traces.jsonl` logging can be tested for free.**
+
+**## Observability (`traces.jsonl`)Log one JSON line per handoff with:`trace\_id`, `ticket\_id`, `step`, `sender`, `receiver`, `payload`, `status` (`"ok"` | `"rejected"` | `"chaos\_injected"` | `"max\_retries\_exceeded"`), `retry\_count`, `timestamp`.**
+
+**## Evaluation Metrics (`eval.py`)Print:- Total tickets processed- First-try QA approval rate (%)- Average retries per ticket- Chaos Catch Rate (% of injected faults caught and rejected by `qa\_agent`)
+
+"Start by creating schemas.py and mock\_data.py only, then pause and wait for me to confirm before moving to the next files."**
